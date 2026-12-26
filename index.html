@@ -62,11 +62,12 @@
 
         <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-        <!-- 觸控操作（僅觸控裝置顯示） -->
+        <!-- 觸控操作（僅觸控裝置顯示）：左側圓形虛擬搖桿控制方向、右側 ▼ 與「跳」 -->
         <div id="touch-controls" class="touch-controls hidden" aria-label="觸控操作">
-          <div class="touch-cluster">
-            <button type="button" class="touch-btn" data-action="left" aria-label="向左">◀</button>
-            <button type="button" class="touch-btn" data-action="right" aria-label="向右">▶</button>
+          <div id="touch-joystick" class="touch-joystick" data-dir="center" role="slider" aria-label="方向搖桿：左右拖曳控制方向" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0">
+            <span class="stick-arrow left" aria-hidden="true">◀</span>
+            <span class="stick-arrow right" aria-hidden="true">▶</span>
+            <div id="stick-knob" class="stick-knob" aria-hidden="true"></div>
           </div>
           <div class="touch-right">
             <button type="button" class="touch-btn down" data-action="down" aria-label="低角度衝刺／俯衝">▼</button>
@@ -100,7 +101,7 @@
               <div class="ts"><span>最快登頂</span><b id="title-best-time">—</b></div>
             </div>
 
-            <div class="title-hint">按住跳躍蓄力 → 放開起跳　·　方向鍵按住越久角度越平　·　S 低角度／俯衝　·　下方可改裝</div>
+            <div class="title-hint">按住跳躍蓄力 → 放開起跳　·　方向／左搖桿按住越久角度越平　·　S／▼ 低角度・俯衝　·　下方可改裝</div>
           </div>
         </div>
 
@@ -196,7 +197,7 @@
             <div class="help-grid">
               <section>
                 <h3>1. 蓄力、方向與起跳角度</h3>
-                <p>按住 <b>空白鍵、W、↑</b>（或「跳」）蓄力，<b>放開即起跳</b>。蓄力時按住 <b>A / D、← / →</b> 的<b>時間越久，起跳角度越平</b>：短按＝陡跳（高而近）；按住約 0.38 秒＝低平（低而遠）；畫面會出現「起跳角度」指示器。放開方向鍵角度會快速回復，換方向則重新計算。空中按反方向觸發較強的<b>逆向噴射</b>；騎瓶時 <b>S / ↓＋方向</b> 是更平的<b>低角度衝刺</b>，空中 <b>S / ↓</b> 是<b>俯衝</b>。徒步模式沒有 S 的兩種噴射。</p>
+                <p>按住 <b>空白鍵、W、↑</b>（或「跳」）蓄力，<b>放開即起跳</b>。蓄力時按住 <b>A / D、← / →</b> 的<b>時間越久，起跳角度越平</b>：短按＝陡跳（高而近）；按住約 0.38 秒＝低平（低而遠）；畫面會出現「起跳角度」指示器。放開方向鍵角度會快速回復，換方向則重新計算。空中按反方向觸發較強的<b>逆向噴射</b>；騎瓶時 <b>S / ↓＋方向</b> 是更平的<b>低角度衝刺</b>，空中 <b>S / ↓</b> 是<b>俯衝</b>。觸控裝置：<b>左側圓形虛擬搖桿左右拖曳</b>控制方向（放開自動回正，空中也能操控），右側 <b>▼</b> 是低角度／俯衝、<b>跳</b> 按住蓄力、放開起跳。徒步模式沒有 S 的兩種噴射。</p>
               </section>
               <section>
                 <h3>2. 摔落特效與瓶身耐久</h3>
@@ -216,7 +217,7 @@
               </section>
               <section>
                 <h3>6. 瓶造工坊與操作</h3>
-                <p>頁面下方<b>瓶造工坊</b>會持續生產塑膠、氣體、零件與瓶胚（離線也累積）：可升級生產線、解鎖並換裝五個部位的寶特瓶配件、購買實驗室永久強化（皆為純強化；只有超強力能力才有副作用）。工坊改裝在<b>下一局</b>生效。<br><b>操作</b>：蓄力／起跳＝空白鍵、W、↑　方向（按住越久角度越平）＝A D、← →　低角度／俯衝＝S、↓　暫停＝Esc、P　靜音＝M　觸控＝左下 ◀ ▶、右下 ▼ 與「跳」</p>
+                <p>頁面下方<b>瓶造工坊</b>會持續生產塑膠、氣體、零件與瓶胚（離線也累積）：可升級生產線、解鎖並換裝五個部位的寶特瓶配件、購買實驗室永久強化（皆為純強化；只有超強力能力才有副作用）。工坊改裝在<b>下一局</b>生效。<br><b>操作</b>：蓄力／起跳＝空白鍵、W、↑　方向（按住越久角度越平）＝A D、← →　低角度／俯衝＝S、↓　暫停＝Esc、P　靜音＝M　觸控＝左下圓形虛擬搖桿（左右拖曳方向）、右下 ▼ 與「跳」</p>
               </section>
             </div>
           </div>

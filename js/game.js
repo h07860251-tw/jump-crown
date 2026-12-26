@@ -47,6 +47,8 @@
     };
     this.jumpEvents = [];
     this.pointerMap = new Map();
+    this.stickPointer = null;   // 虛擬搖桿目前按住的 pointerId
+    this.stickDir = 0;          // 搖桿方向 -1/0/1
     this.codexOpen = false;
     this.helpOpen = false;
     this.toastTimer = null;
@@ -122,6 +124,8 @@
       angleLabel: $('angle-label'),
       toast: $('toast'),
       touchControls: $('touch-controls'),
+      touchJoystick: $('touch-joystick'),
+      stickKnob: $('stick-knob'),
       integrity: $('integrity'),
       integrityFill: $('integrity-fill'),
       integrityText: $('integrity-text'),
@@ -270,6 +274,83 @@
       btn.addEventListener('lostpointercapture', end);
       btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     });
+
+    // 左側圓形虛擬搖桿：按住拖曳 → 左右方向（空中也能操控）；放開回正
+    const stick = this.dom.touchJoystick;
+    if (!stick) return;
+    const handleMove = function (e) {
+      if (self.stickPointer !== e.pointerId) return;
+      e.preventDefault();
+      const rect = stick.getBoundingClientRect();
+      const radius = Math.max(1, rect.width / 2);
+      const travel = radius * 0.62;
+      const dead = radius * 0.18;
+      let dx = e.clientX - (rect.left + radius);
+      let dy = e.clientY - (rect.top + radius);
+      const len = Math.hypot(dx, dy);
+      if (len > travel && len > 0) {
+        dx = dx / len * travel;
+        dy = dy / len * travel;
+      }
+      stick.style.setProperty('--jx', dx.toFixed(1) + 'px');
+      stick.style.setProperty('--jy', dy.toFixed(1) + 'px');
+      self.setStickDirection(dx > dead ? 1 : (dx < -dead ? -1 : 0));
+    };
+    const handleEnd = function (e) {
+      if (self.stickPointer !== e.pointerId) return;
+      self.clearStick();
+    };
+    stick.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (self.state !== 'playing' || self.stickPointer !== null) return;
+      self.audio.ensure();
+      self.stickPointer = e.pointerId;
+      try { stick.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+      stick.classList.add('active');
+      handleMove(e);
+    });
+    stick.addEventListener('pointermove', handleMove);
+    stick.addEventListener('pointerup', handleEnd);
+    stick.addEventListener('pointercancel', handleEnd);
+    stick.addEventListener('lostpointercapture', handleEnd);
+    stick.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  };
+
+  Game.prototype.setStickDirection = function (dir) {
+    const next = dir > 0 ? 1 : (dir < 0 ? -1 : 0);
+    if (this.stickDir === next) return;
+    this.stickDir = next;
+    this.input.leftCodes.delete('V_STICK_L');
+    this.input.rightCodes.delete('V_STICK_R');
+    if (next < 0) this.input.leftCodes.add('V_STICK_L');
+    else if (next > 0) this.input.rightCodes.add('V_STICK_R');
+    const stick = this.dom && this.dom.touchJoystick;
+    if (stick) {
+      stick.dataset.dir = next < 0 ? 'left' : (next > 0 ? 'right' : 'center');
+      stick.setAttribute('aria-valuenow', String(next));
+    }
+  };
+
+  Game.prototype.clearStick = function () {
+    const stick = this.dom && this.dom.touchJoystick;
+    if (stick && this.stickPointer !== null) {
+      try {
+        if (stick.hasPointerCapture && stick.hasPointerCapture(this.stickPointer)) {
+          stick.releasePointerCapture(this.stickPointer);
+        }
+      } catch (err) { /* 忽略 */ }
+    }
+    this.stickPointer = null;
+    this.stickDir = 0;
+    this.input.leftCodes.delete('V_STICK_L');
+    this.input.rightCodes.delete('V_STICK_R');
+    if (stick) {
+      stick.classList.remove('active');
+      stick.style.setProperty('--jx', '0px');
+      stick.style.setProperty('--jy', '0px');
+      stick.dataset.dir = 'center';
+      stick.setAttribute('aria-valuenow', '0');
+    }
   };
 
   Game.prototype.virtualDown = function (action, pointerId) {
@@ -464,6 +545,7 @@
     this.input.jumpHeld = false;
     this.jumpEvents.length = 0;
     this.pointerMap.clear();
+    this.clearStick();
     if (this.dom && this.dom.touchControls) {
       const held = this.dom.touchControls.querySelectorAll('.touch-btn.pressed');
       for (let i = 0; i < held.length; i++) held[i].classList.remove('pressed');
@@ -1228,16 +1310,16 @@
     let hint;
     if (onFoot) {
       hint = this.touchMode
-        ? '步行模式：找回空瓶重組　按住「跳」蓄力・放開起跳'
+        ? '步行模式：找回空瓶重組　按住「跳」蓄力・放開起跳　左搖桿控制方向'
         : '步行模式：找回空瓶重組（或到營火求助）　按住空白鍵蓄力・放開起跳';
     } else if (p.charging) {
-      if (aiming && down) hint = '低角度衝刺！放開跳躍鍵起跳';
-      else if (aiming) hint = angle.label + '！放開跳躍鍵起跳　（方向鍵按住越久越平）';
-      else hint = '放開跳躍鍵起跳　·　按住方向鍵越久，角度越平';
+      if (aiming && down) hint = this.touchMode ? '低角度衝刺！放開「跳」起跳' : '低角度衝刺！放開跳躍鍵起跳';
+      else if (aiming) hint = angle.label + (this.touchMode ? '！放開「跳」起跳　（搖桿按住方向越久越平）' : '！放開跳躍鍵起跳　（方向鍵按住越久越平）');
+      else hint = this.touchMode ? '放開「跳」起跳　·　左搖桿左右拖曳選方向（按住越久越平）' : '放開跳躍鍵起跳　·　按住方向鍵越久，角度越平';
     } else if (!p.grounded && p.diving) {
       hint = '俯衝中！小心摔落傷害';
     } else if (this.touchMode) {
-      hint = '按住「跳」蓄力・放開起跳　◀ ▶ 按住越久角度越平　▼ 俯衝';
+      hint = '按住「跳」蓄力・放開起跳　左搖桿左右拖曳方向（按住越久越平）　▼ 俯衝';
     } else {
       hint = '按住 空白鍵 / W / ↑ 蓄力，放開起跳　A D 按住越久角度越平　S 低角度／俯衝';
     }
