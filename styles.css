@@ -68,6 +68,16 @@ button { font-family: inherit; }
 @media (hover: none), (pointer: coarse) {
   .game-shell { width: min(100vw, 160vh); }
 }
+/* 寬螢幕（手機橫向全螢幕）：舞台填滿整個視口，左右不再留黑邊 */
+@media (hover: none) and (min-aspect-ratio: 8/5), (pointer: coarse) and (min-aspect-ratio: 8/5) {
+  .game-shell { width: 100vw; max-width: none; }
+  #stage {
+    aspect-ratio: auto;
+    height: 100vh;
+    height: 100dvh;
+    box-shadow: none;
+  }
+}
 
 #game-canvas {
   position: absolute;
@@ -533,15 +543,43 @@ button:focus-visible {
   box-shadow: 0 0.4em 1.2em rgba(0, 0, 0, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.35);
 }
 .touch-btn:active { filter: brightness(1.15); transform: scale(0.96); }
+.touch-btn.pressed { filter: brightness(1.28); transform: scale(0.94); }
+.touch-btn.down.pressed {
+  background: rgba(86, 160, 232, 0.85);
+  box-shadow: 0 0 0 0.22em rgba(159, 233, 255, 0.32), inset 0 2px 0 rgba(255, 255, 255, 0.28);
+}
+.touch-btn.jump.pressed { box-shadow: 0 0 0 0.2em rgba(255, 240, 220, 0.28), 0 0.4em 1.2em rgba(0, 0, 0, 0.35); }
 
 @media (hover: hover) and (pointer: fine) {
   .touch-controls { display: none !important; }
 }
 @media (hover: none), (pointer: coarse) {
   .hint .keycap { display: none; }
-  .hud-top { top: 0.6em; left: 0.6em; right: 0.6em; gap: 0.4em; }
-  .hud { font-size: 0.84em; }
+  .hud-top {
+    top: max(0.75em, env(safe-area-inset-top) + 0.5em);
+    left: max(1em, env(safe-area-inset-left) + 0.7em);
+    right: max(1em, env(safe-area-inset-right) + 0.7em);
+    gap: 0.4em;
+  }
+  .hud { font-size: 0.98em; }
+  .hud-right { gap: 0.5em; padding: 0.4em 0.55em; }
+  .hud-right .icon-btn { font-size: 1.75em; width: 2.25em; height: 2.25em; min-width: 38px; min-height: 38px; }
   .toast { top: 6.6em; max-width: 92%; }
+
+  /* 觸控按鈕：加大並內縮，避免貼近螢幕邊緣與圓角 */
+  .touch-controls {
+    left: max(2.8em, env(safe-area-inset-left) + 1.6em);
+    right: max(2.8em, env(safe-area-inset-right) + 1.6em);
+    bottom: max(2.2em, env(safe-area-inset-bottom) + 1.3em);
+  }
+  .touch-cluster { gap: 0.8em; }
+  .touch-right { gap: 0.75em; }
+  .touch-btn { width: 4.2em; height: 4.2em; font-size: 1.25em; }
+  .touch-btn.down { width: 4.1em; height: 4.1em; font-size: 1.22em; }
+  .touch-btn.jump { width: 5em; height: 5em; font-size: 1.42em; }
+
+  .hint { bottom: max(1.3em, env(safe-area-inset-bottom) + 0.8em); }
+  .hint-pill { font-size: 0.72em; padding: 0.36em 0.8em 0.36em 0.5em; gap: 0.5em; }
 }
 
 /* ── Overlay 共用 ───────────────────────────────────────────── */
@@ -1749,7 +1787,7 @@ button:focus-visible {
 .angle-meter[data-mode="flat"] .angle-label { color: #9fe9ff; }
 .angle-meter[data-mode="low"] .angle-label { color: #c9f6ff; }
 @media (hover: none), (pointer: coarse) {
-  .angle-meter { bottom: 6.4em; font-size: 0.8em; padding: 0.3em 0.6em; gap: 0.3em; }
+  .angle-meter { bottom: max(7.2em, env(safe-area-inset-bottom) + 6.6em); font-size: 0.8em; padding: 0.3em 0.6em; gap: 0.3em; }
   .angle-title { display: none; }
   .angle-label { min-width: 5em; }
 }
