@@ -61,6 +61,8 @@
     this.ctx = canvas.getContext('2d');
     this.scaleX = 1;
     this.scaleY = 1;
+    this.viewW = W;   // 目前可視的邏輯寬度（寬螢幕時 > 960，左右延伸背景與塔壁）
+    this.offX = 0;    // 遊戲世界在寬螢幕中置中的水平位移
     this.stars = [];
     this.clouds = [];
     this.motes = [];
@@ -145,8 +147,21 @@
       this.canvas.width = bw;
       this.canvas.height = bh;
     }
-    this.scaleX = bw / W;
-    this.scaleY = bh / H;
+    // 等比縮放：16:10 時 = 原本比例；手機全螢幕（更寬）時保持高度比例，
+    // 以更寬的邏輯視口 (viewW) 呈現，遊戲世界維持 960 寬置中、兩側延伸塔壁與背景。
+    const scaleY = bh / H;
+    const wideW = bw / scaleY;
+    if (wideW >= W) {
+      this.scaleX = scaleY;
+      this.scaleY = scaleY;
+      this.viewW = wideW;
+      this.offX = (wideW - W) / 2;
+    } else {
+      this.scaleX = bw / W;
+      this.scaleY = this.scaleX;
+      this.viewW = W;
+      this.offX = 0;
+    }
   };
 
   Renderer.prototype.draw = function (game, time) {
@@ -157,9 +172,10 @@
     ctx.globalCompositeOperation = 'source-over';
 
     const run = game.run;
+    const vw = this.viewW;
     if (!run) {
       ctx.fillStyle = '#080b14';
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, vw, H);
       return;
     }
 
@@ -179,7 +195,7 @@
     const shY = cam.shake > 0.03 ? Math.cos(time * 117) * cam.shake * 0.8 : 0;
 
     ctx.save();
-    ctx.translate(shX, -cam.y + shY);
+    ctx.translate(shX + this.offX, -cam.y + shY);
 
     this.drawTowerWalls(ctx, cam.y, pal);
     this.drawPlatforms(ctx, run, time, cam.y, pal);
@@ -202,12 +218,13 @@
 
   // ── 天空與遠景 ────────────────────────────────────────────────
   Renderer.prototype.drawSky = function (ctx, time, p, pal) {
+    const vw = this.viewW;
     const sky = ctx.createLinearGradient(0, 0, 0, H);
     sky.addColorStop(0, pal.skyTop);
     sky.addColorStop(0.55, JC.mixHex(pal.skyTop, pal.skyBottom, 0.58));
     sky.addColorStop(1, pal.skyBottom);
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, vw, H);
 
     // 星星（雪夜、雷雲、極光時最明顯；苔庭、熔岩、晨曦時較淡）
     const w = this.weights || [1, 0, 0, 0, 0, 0, 0];
@@ -217,24 +234,25 @@
       const tw = 0.55 + 0.45 * Math.sin(time * s.tw + s.phase);
       const a = starAlpha * s.bright * tw;
       if (a < 0.025) continue;
+      const sx = s.x * (vw / W);
       ctx.globalAlpha = Math.min(1, a);
       ctx.fillStyle = '#f4f8ff';
       if (s.cross) {
         ctx.save();
-        ctx.translate(s.x, s.y);
+        ctx.translate(sx, s.y);
         ctx.fillRect(-s.size * 2.6, -0.6, s.size * 5.2, 1.2);
         ctx.fillRect(-0.6, -s.size * 2.6, 1.2, s.size * 5.2);
         ctx.restore();
       } else {
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.size, 0, TAU);
+        ctx.arc(sx, s.y, s.size, 0, TAU);
         ctx.fill();
       }
     }
     ctx.globalAlpha = 1;
 
     // 天體（太陽／月亮）
-    const sunX = 727;
+    const sunX = vw * 0.757;
     const sunY = 432 - 306 * JC.smoothstep(0.02, 1, p);
     const sunR = 43;
     const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 225);
@@ -264,7 +282,7 @@
     fog.addColorStop(0.58, JC.alpha(pal.fog, 0.10));
     fog.addColorStop(1, JC.alpha(pal.fog, 0.23));
     ctx.fillStyle = fog;
-    ctx.fillRect(0, 280, W, H - 280);
+    ctx.fillRect(0, 280, vw, H - 280);
 
     this.drawClouds(ctx, time, p, pal, 1);
 
@@ -277,7 +295,7 @@
       if (flash > 0.02) {
         ctx.save();
         ctx.fillStyle = 'rgba(205,224,255,' + (flash * 0.34 * w[4]).toFixed(3) + ')';
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, vw, H);
         ctx.restore();
       }
     }
@@ -290,7 +308,7 @@
     for (let k = 0; k < 3; k++) {
       const top = [];
       const baseY = 78 + k * 30;
-      for (let x = -20; x <= W + 20; x += 20) {
+      for (let x = -20; x <= this.viewW + 20; x += 20) {
         const y = baseY + Math.sin(x * 0.0075 + time * 0.28 + k * 1.5) * 26 +
           Math.sin(x * 0.018 + time * 0.22 + k * 2.1) * 11;
         top.push([x, y]);
@@ -324,7 +342,7 @@
     for (let i = 0; i < this.clouds.length; i++) {
       const c = this.clouds[i];
       if (c.layer !== layer) continue;
-      const x = wrap(c.x + time * c.speed + p * c.parallax, -260, 1340) - 260;
+      const x = wrap(c.x + time * c.speed + p * c.parallax, -260, this.viewW + 380) - 260;
       const y = c.y - p * 46 + Math.sin(time * 0.07 + c.phase) * 5;
       if (y < -80 || y > H + 60) continue;
       const bob = 0.8 + 0.2 * Math.sin(time * 0.12 + c.phase);
@@ -363,10 +381,11 @@
     for (let li = 0; li < layers.length; li++) {
       const L = layers[li];
       const shift = p * L.shift + time * (li * 0.35);
+      const vw = this.viewW;
       ctx.beginPath();
       ctx.moveTo(-30, H + 20);
       let firstX = -30, firstY = 0;
-      for (let x = -30; x <= W + 30; x += 14) {
+      for (let x = -30; x <= vw + 30; x += 14) {
         const peaks = Math.abs(Math.sin((x + shift) * L.freq + L.seed));
         const peaks2 = Math.abs(Math.sin((x + shift) * L.freq * 2.43 + L.seed * 1.7));
         const gentle = Math.sin((x + shift) * L.freq * 0.52 + L.seed * 0.6);
@@ -374,7 +393,7 @@
         if (x === -30) { firstY = ridge; }
         ctx.lineTo(x, ridge);
       }
-      ctx.lineTo(W + 30, H + 20);
+      ctx.lineTo(vw + 30, H + 20);
       ctx.closePath();
       const g = ctx.createLinearGradient(0, L.base - L.amp, 0, H);
       g.addColorStop(0, L.color);
@@ -392,22 +411,26 @@
     const top = camY - 30;
     const height = H + 80;
     const rowH = 56;
+    // 寬螢幕（手機全螢幕）時把左右塔壁往螢幕邊緣延伸，中央遊玩區域維持 960 邏輯寬
+    const ext = this.offX || 0;
+    const leftX = -ext - 16;
+    const rightX = W + ext + 16;
 
     // 左壁
-    let g = ctx.createLinearGradient(-16, 0, V.wallLeft, 0);
+    let g = ctx.createLinearGradient(leftX, 0, V.wallLeft, 0);
     g.addColorStop(0, JC.mixHex(pal.platformDark, '#05070d', 0.65));
     g.addColorStop(0.6, JC.mixHex(pal.platformDark, pal.platformSide, 0.22));
     g.addColorStop(1, JC.mixHex(pal.platformSide, '#0b0e17', 0.25));
     ctx.fillStyle = g;
-    ctx.fillRect(-16, top, 42, height);
+    ctx.fillRect(leftX, top, V.wallLeft - leftX, height);
 
     // 右壁
-    g = ctx.createLinearGradient(V.wallRight, 0, V.wallRight + 42, 0);
+    g = ctx.createLinearGradient(V.wallRight, 0, rightX, 0);
     g.addColorStop(0, JC.mixHex(pal.platformSide, '#0b0e17', 0.25));
     g.addColorStop(0.4, JC.mixHex(pal.platformDark, pal.platformSide, 0.22));
     g.addColorStop(1, JC.mixHex(pal.platformDark, '#05070d', 0.65));
     ctx.fillStyle = g;
-    ctx.fillRect(V.wallRight, top, 42, height);
+    ctx.fillRect(V.wallRight, top, rightX - V.wallRight, height);
 
     // 磚縫
     ctx.save();
@@ -418,10 +441,23 @@
       const y = r * rowH + 0.5;
       ctx.strokeStyle = JC.alpha(pal.platformEdge, 0.075);
       ctx.beginPath();
-      ctx.moveTo(-16, y);
+      ctx.moveTo(leftX, y);
       ctx.lineTo(V.wallLeft - 1, y);
       ctx.moveTo(V.wallRight + 1, y);
-      ctx.lineTo(W + 16, y);
+      ctx.lineTo(rightX, y);
+      if (ext > 2) {
+        const step = 72;
+        const offL = (r % 2 === 0 ? 0.28 : 0.72) * step;
+        for (let sx = leftX + offL; sx < V.wallLeft - 6; sx += step) {
+          ctx.moveTo(sx, y);
+          ctx.lineTo(sx, y + rowH);
+        }
+        const offR = (r % 2 === 0 ? 0.34 : 0.78) * step;
+        for (let sx = V.wallRight + offR; sx < rightX - 4; sx += step) {
+          ctx.moveTo(sx, y);
+          ctx.lineTo(sx, y + rowH);
+        }
+      }
       ctx.stroke();
 
       const seamL = -16 + (0.28 + 0.44 * hash01(r * 1.7 + 0.3)) * 42;
@@ -1481,12 +1517,14 @@
   // ── 螢幕空間氛圍粒子（依七幕切換天氣：落葉、雪、火星、雨、極光冰晶、金塵）──
   Renderer.prototype.drawAmbient = function (ctx, time, p, pal) {
     const w = this.weights || this.weightsFor(p);
+    const vw = this.viewW;
+    const xs = vw / W;
     ctx.save();
 
     // 共通飄浮光點
     for (let i = 0; i < this.motes.length; i++) {
       const m = this.motes[i];
-      const x = wrap(m.x + time * m.vx + Math.sin(time * 0.5 + m.phase) * m.amp, -20, W + 20);
+      const x = wrap(m.x * xs + time * m.vx + Math.sin(time * 0.5 + m.phase) * m.amp, -20, vw + 20);
       const y = wrap(m.y - p * 240 - time * m.vy * (0.35 + i * 0.012) + Math.sin(time * 0.7 + m.phase * 1.7) * m.ampY, -20, H + 20);
       const a = 0.15 + 0.24 * (0.5 + 0.5 * Math.sin(time * m.tw + m.phase));
       ctx.globalAlpha = a;
@@ -1506,7 +1544,7 @@
     if (leafW > 0.03) {
       for (let i = 0; i < this.leaves.length; i++) {
         const l = this.leaves[i];
-        const x = wrap(l.x + time * l.vx + Math.sin(time * 0.7 + l.phase) * 24, -24, W + 24);
+        const x = wrap(l.x * xs + time * l.vx + Math.sin(time * 0.7 + l.phase) * 24, -24, vw + 24);
         const y = wrap(l.y + time * l.vy, -24, H + 24);
         const rot = time * l.spin + l.phase;
         ctx.save();
@@ -1528,7 +1566,7 @@
       for (let i = 0; i < this.snow.length; i++) {
         const s = this.snow[i];
         const y = wrap(s.y + time * s.speed, -15, H + 15);
-        const x = wrap(s.x + Math.sin(time * 0.55 + s.phase) * s.drift, -15, W + 15);
+        const x = wrap(s.x * xs + Math.sin(time * 0.55 + s.phase) * s.drift, -15, vw + 15);
         ctx.globalAlpha = Math.min(1, snowW * 0.62 * s.alpha);
         ctx.beginPath();
         ctx.arc(x, y, s.size, 0, TAU);
@@ -1542,7 +1580,7 @@
       ctx.lineCap = 'round';
       for (let i = 0; i < this.embers.length; i++) {
         const e = this.embers[i];
-        const x = wrap(e.x + Math.sin(time * 0.9 + e.phase) * e.amp, -20, W + 20);
+        const x = wrap(e.x * xs + Math.sin(time * 0.9 + e.phase) * e.amp, -20, vw + 20);
         const y = wrap(e.y - time * e.speed, -20, H + 20);
         const tw = 0.35 + 0.65 * Math.abs(Math.sin(time * e.tw + e.phase));
         const a = 0.72 * emberW * tw;
@@ -1567,7 +1605,7 @@
       ctx.lineCap = 'round';
       for (let i = 0; i < this.rain.length; i++) {
         const r = this.rain[i];
-        const x = wrap(r.x - time * 130, -50, W + 70);
+        const x = wrap(r.x * xs - time * 130, -50, vw + 70);
         const y = wrap(r.y + time * r.speed, -40, H + 40);
         ctx.globalAlpha = 0.34 * rainW * r.alpha;
         ctx.strokeStyle = '#bcd2ff';
@@ -1584,7 +1622,7 @@
     if (goldW > 0.03) {
       for (let i = 0; i < this.leaves.length; i += 1) {
         const l = this.leaves[i];
-        const x = wrap(l.x * 1.03 + Math.sin(time * 0.45 + l.phase) * 30 + time * 6, -20, W + 20);
+        const x = wrap(l.x * xs * 1.03 + Math.sin(time * 0.45 + l.phase) * 30 + time * 6, -20, vw + 20);
         const y = wrap(l.y * 0.9 + time * l.vy * 0.55, -20, H + 20);
         ctx.globalAlpha = 0.42 * goldW * (0.55 + 0.45 * Math.sin(time * 1.5 + l.phase));
         ctx.fillStyle = '#ffe793';
@@ -1597,27 +1635,31 @@
   };
 
   Renderer.prototype.drawVignette = function (ctx, game, time, run) {
-    const g = ctx.createRadialGradient(W / 2, H / 2 - 10, 190, W / 2, H / 2, 640);
+    const vw = this.viewW;
+    const cx = vw / 2;
+    const cy = H / 2;
+    const outer = Math.max(640, Math.hypot(vw / 2, H / 2) * 1.04);
+    const g = ctx.createRadialGradient(cx, cy - 10, 190, cx, cy, outer);
     g.addColorStop(0, 'rgba(5,7,18,0)');
     g.addColorStop(0.7, 'rgba(5,7,18,0.16)');
     g.addColorStop(1, 'rgba(4,5,15,0.5)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, vw, H);
 
     // 低生命警示
     if (run.hp === 1 && game.state === 'playing') {
       const a = 0.11 + 0.07 * Math.sin(time * 4.2);
-      const low = ctx.createRadialGradient(W / 2, H / 2, 230, W / 2, H / 2, 640);
+      const low = ctx.createRadialGradient(cx, cy, 230, cx, cy, outer);
       low.addColorStop(0, 'rgba(180,20,50,0)');
       low.addColorStop(1, 'rgba(180,20,50,' + a.toFixed(3) + ')');
       ctx.fillStyle = low;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, vw, H);
     }
 
     // 受傷紅光
     if (game.hurtFlash > 0.01) {
       ctx.fillStyle = 'rgba(206,36,66,' + (Math.min(1, game.hurtFlash) * 0.26).toFixed(3) + ')';
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, vw, H);
     }
 
     // 瓶身耐久偏低：邊緣泛紅提醒
@@ -1625,11 +1667,11 @@
       const ratio = run.bottle.integrity / run.maxIntegrity;
       if (ratio < 0.35) {
         const a = (0.35 - ratio) / 0.35 * (0.13 + 0.06 * Math.sin(time * 5.2));
-        const warn = ctx.createRadialGradient(W / 2, H / 2, 215, W / 2, H / 2, 640);
+        const warn = ctx.createRadialGradient(cx, cy, 215, cx, cy, outer);
         warn.addColorStop(0, 'rgba(255,120,60,0)');
         warn.addColorStop(1, 'rgba(255,110,70,' + Math.max(0, a).toFixed(3) + ')');
         ctx.fillStyle = warn;
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, vw, H);
       }
     }
 
@@ -1637,12 +1679,12 @@
     if (game.landFlash > 0.01) {
       const a = Math.min(1, game.landFlash);
       ctx.fillStyle = 'rgba(255,235,205,' + (a * 0.10).toFixed(3) + ')';
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, vw, H);
       const dust = ctx.createLinearGradient(0, H - 170, 0, H);
       dust.addColorStop(0, 'rgba(255,225,190,0)');
       dust.addColorStop(1, 'rgba(255,220,185,' + (a * 0.30).toFixed(3) + ')');
       ctx.fillStyle = dust;
-      ctx.fillRect(0, H - 170, W, 170);
+      ctx.fillRect(0, H - 170, vw, 170);
     }
   };
 
@@ -1653,9 +1695,9 @@
     const c = JC.clamp(p.charge, 0, 1);
     const w = 68, h = 10;
     const lowAim = !!p.lowAim;
-    let gx = p.x + shX;
+    let gx = this.offX + p.x + shX;
     let gy = p.y - cam.y + shY - (p.mode === 'onfoot' ? 72 : 98);
-    gx = JC.clamp(gx, 48, W - 48);
+    gx = JC.clamp(gx, 48, this.viewW - 48);
     gy = JC.clamp(gy, 92, H - 70);
     const x = gx - w / 2;
     const y = gy;

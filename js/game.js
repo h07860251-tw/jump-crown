@@ -257,9 +257,14 @@
       btn.addEventListener('pointerdown', function (e) {
         e.preventDefault();
         try { btn.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+        if (self.state !== 'playing') return;
+        btn.classList.add('pressed');
         self.virtualDown(action, e.pointerId);
       });
-      const end = function (e) { self.virtualUp(e.pointerId); };
+      const end = function (e) {
+        btn.classList.remove('pressed');
+        self.virtualUp(e.pointerId);
+      };
       btn.addEventListener('pointerup', end);
       btn.addEventListener('pointercancel', end);
       btn.addEventListener('lostpointercapture', end);
@@ -324,7 +329,10 @@
     const self = this;
     function update() {
       const w = self.dom.stage.clientWidth || 960;
-      self.dom.stage.style.fontSize = (w / 960 * 16) + 'px';
+      const h = self.dom.stage.clientHeight || 600;
+      // 以較小的比例縮放 UI：寬螢幕全螢幕時仍確保所有面板在高度內完整顯示
+      const k = Math.min(w / 960, h / 600);
+      self.dom.stage.style.fontSize = (k * 16) + 'px';
       self.renderer.resize();
     }
     window.addEventListener('resize', update);
@@ -455,6 +463,11 @@
     this.input.jumpCodes.clear();
     this.input.jumpHeld = false;
     this.jumpEvents.length = 0;
+    this.pointerMap.clear();
+    if (this.dom && this.dom.touchControls) {
+      const held = this.dom.touchControls.querySelectorAll('.touch-btn.pressed');
+      for (let i = 0; i < held.length; i++) held[i].classList.remove('pressed');
+    }
   };
 
   // 清除輸入並取消任何蓄力（切換畫面、開啟 overlay 時呼叫）
@@ -1438,7 +1451,8 @@
     if (p.airPeakY == null) p.airPeakY = p.y;
 
     // 寶特瓶限定：按住 S／↓ 俯衝
-    const wantDive = p.mode === 'bottle' && this.isDownHeld() && p.vy > -140;
+    // 一般跳躍：離地後一按就俯衝（回饋更即時）；低角度衝刺則保留門檻，避免按住 S 起跳時馬上被俯衝吃掉
+    const wantDive = p.mode === 'bottle' && this.isDownHeld() && (p.vy > -140 || !p.lowLaunch);
     if (wantDive) {
       p.diving = true;
       p.vy = Math.min(P.diveMaxFallSpeed, p.vy + P.diveAccel * dt);
