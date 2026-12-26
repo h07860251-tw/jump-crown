@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="躍冠：星塔試煉 v0.2 — 寶特瓶火箭 × 肉鴿祝福 × 瓶造工坊生產模擬。">
+  <title>躍冠：星塔試煉</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <div class="game-shell">
+      <div id="stage" data-state="title" data-act="0">
+        <canvas id="game-canvas" width="960" height="600" aria-label="躍冠：星塔試煉 遊戲畫面">你的瀏覽器不支援 Canvas。</canvas>
+
+        <!-- 遊戲內 HUD -->
+        <div id="hud" class="hud hidden">
+          <div class="hud-top">
+            <div class="hud-panel hud-left">
+              <div id="hearts" class="hearts" role="img" aria-label="生命"></div>
+              <div id="integrity" class="integrity" role="img" aria-label="瓶身耐久">
+                <span class="integrity-ico" aria-hidden="true">🧴</span>
+                <div class="integrity-track"><div id="integrity-fill" class="integrity-fill"></div></div>
+                <span id="integrity-text" class="integrity-text">100 / 100</span>
+              </div>
+              <div id="mode-line" class="mode-line hidden">🚶 步行模式・找回空瓶重組</div>
+              <div id="boon-chips" class="boon-chips"></div>
+            </div>
+
+            <div class="hud-panel hud-center">
+              <div class="zone-row">
+                <span id="zone-name" class="zone-name">第一幕・苔庭遺跡</span>
+                <span id="zone-sub" class="zone-sub">晨霧與苔石</span>
+              </div>
+              <div id="progress-track" class="progress-track" role="progressbar" aria-label="攀登進度" aria-valuemin="0" aria-valuemax="210" aria-valuenow="0">
+                <div id="progress-fill" class="progress-fill"></div>
+                <div id="progress-marks" class="progress-marks"></div>
+              </div>
+              <div id="height-text" class="height-text">高度 0 / 210 m</div>
+            </div>
+
+            <div class="hud-panel hud-right">
+              <span class="stat" title="星塵（補給站貨幣）"><span class="stat-ico dust-ico">✦</span><span id="dust-text">0</span></span>
+              <span class="stat" title="用時"><span class="stat-ico">◷</span><span id="timer-text">00:00</span></span>
+              <button id="btn-mute" class="icon-btn" type="button" aria-label="關閉音效" title="關閉音效 (M)">🔊</button>
+              <button id="btn-pause" class="icon-btn" type="button" aria-label="暫停 (Esc)" title="暫停 (Esc)">Ⅱ</button>
+            </div>
+          </div>
+
+          <div id="hint" class="hint hidden">
+            <span class="hint-pill"><span class="keycap">SPACE</span><span id="hint-text">按住 空白鍵 / W / ↑ 蓄力，放開起跳</span></span>
+          </div>
+          <div id="angle-meter" class="angle-meter hidden" aria-hidden="true">
+            <span class="angle-title">起跳角度</span>
+            <span class="angle-end">陡</span>
+            <div class="angle-track"><i class="angle-tick" style="left:33.33%"></i><i class="angle-tick" style="left:66.66%"></i><b id="angle-marker" class="angle-marker"></b></div>
+            <span class="angle-end">平</span>
+            <b id="angle-label" class="angle-label">標準</b>
+          </div>
+        </div>
+
+        <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+        <!-- 觸控操作（僅觸控裝置顯示） -->
+        <div id="touch-controls" class="touch-controls hidden" aria-label="觸控操作">
+          <div class="touch-cluster">
+            <button type="button" class="touch-btn" data-action="left" aria-label="向左">◀</button>
+            <button type="button" class="touch-btn" data-action="right" aria-label="向右">▶</button>
+          </div>
+          <div class="touch-right">
+            <button type="button" class="touch-btn down" data-action="down" aria-label="低角度衝刺／俯衝">▼</button>
+            <button type="button" class="touch-btn jump" data-action="jump" aria-label="按住蓄力，放開起跳">跳</button>
+          </div>
+        </div>
+
+        <!-- 標題畫面 -->
+        <div id="screen-title" class="overlay title-overlay show" role="dialog" aria-label="主選單">
+          <div class="title-inner">
+            <div class="title-top">
+              <div class="title-brand">
+                <div class="kicker">JUMP CROWN · BOTTLE ROCKET ROGUELIKE</div>
+                <h1 class="title-logo" aria-label="躍冠"><span>躍</span><span>冠</span></h1>
+                <div class="title-sub">星塔試煉</div>
+                <p class="title-tagline">一躍一落，皆為試煉。<br>騎上寶特瓶火箭，帶著 <span data-camp-count>6</span> 份祝福，攀上 <span data-max-meters>210</span> 公尺的星冠之巔。</p>
+              </div>
+              <button id="btn-mute-title" class="icon-btn title-mute" type="button" aria-label="關閉音效" title="關閉音效 (M)">🔊</button>
+            </div>
+
+            <div class="title-actions">
+              <button id="btn-start" class="btn primary big" type="button"><span class="btn-ico" aria-hidden="true">▲</span>開始攀登</button>
+              <button id="btn-codex" class="btn ghost" type="button"><span class="btn-ico" aria-hidden="true">✦</span>能力圖鑑</button>
+              <button id="btn-help" class="btn ghost" type="button"><span class="btn-ico" aria-hidden="true">?</span>玩法說明</button>
+            </div>
+
+            <div class="title-stats" aria-label="冒險紀錄">
+              <div class="ts"><span>冒險次數</span><b id="title-runs">0</b></div>
+              <div class="ts"><span>登頂次數</span><b id="title-wins">0</b></div>
+              <div class="ts"><span>最高高度</span><b id="title-best">0 m</b></div>
+              <div class="ts"><span>最快登頂</span><b id="title-best-time">—</b></div>
+            </div>
+
+            <div class="title-hint">按住跳躍蓄力 → 放開起跳　·　方向鍵按住越久角度越平　·　S 低角度／俯衝　·　下方可改裝</div>
+          </div>
+        </div>
+
+        <!-- 營火：能力三選一 -->
+        <div id="screen-boon" class="overlay boon-overlay" role="dialog" aria-modal="true" aria-labelledby="boon-heading">
+          <div class="boon-inner">
+            <div class="boon-header">
+              <div id="boon-kicker" class="kicker">營火休整</div>
+              <h2 id="boon-heading">選擇一項能力</h2>
+              <p id="boon-sub" class="boon-sub">營火回復了 1 點生命　選擇一項能力</p>
+            </div>
+            <div id="boon-cards" class="boon-cards"></div>
+            <div id="boon-foot" class="boon-foot">點擊卡片，或按 1 – 3 選擇</div>
+          </div>
+        </div>
+
+        <!-- 補給站（商店） -->
+        <div id="screen-shop" class="overlay shop-overlay" role="dialog" aria-modal="true" aria-labelledby="shop-heading">
+          <div class="shop-inner">
+            <div class="shop-header">
+              <div id="shop-kicker" class="kicker">補給站</div>
+              <h2 id="shop-heading">補給站</h2>
+              <p id="shop-sub" class="shop-sub">用星塵選購本局升級，或直接繼續攀登。</p>
+              <div class="shop-wallet"><span>持有星塵</span><b><span class="dust-ico">✦</span> <span id="shop-dust">0</span></b></div>
+            </div>
+            <div id="shop-items" class="shop-items"></div>
+            <div id="shop-msg" class="shop-msg" role="status" aria-live="polite"></div>
+            <div class="shop-actions">
+              <button id="btn-shop-continue" class="btn primary" type="button">繼續攀登 ▶</button>
+            </div>
+            <div class="shop-tip">點擊商品或按 1 – 4 購買　·　Esc 直接離開　·　商店升級皆為純正向</div>
+          </div>
+        </div>
+
+        <!-- 暫停 -->
+        <div id="screen-pause" class="overlay pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
+          <div class="panel pause-panel">
+            <div class="kicker">PAUSED</div>
+            <h2 id="pause-heading">暫停</h2>
+            <div id="pause-summary" class="pause-summary"></div>
+            <div class="pause-keys">按住 空白鍵 / W / ↑ 蓄力・放開起跳　·　A D 轉向　·　S 低角度／俯衝<br>Esc / P 繼續　·　M 靜音</div>
+            <div class="modal-actions">
+              <button id="btn-resume" class="btn primary" type="button">繼續攀登</button>
+              <button id="btn-pause-restart" class="btn ghost" type="button">放棄並重來（新種子）</button>
+              <button id="btn-pause-title" class="btn ghost" type="button">返回標題</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 結算 -->
+        <div id="screen-result" class="overlay result-overlay" role="dialog" aria-modal="true" aria-labelledby="result-title">
+          <div id="result-panel" class="panel result-panel" data-result="dead">
+            <div id="result-kicker" class="kicker">結算</div>
+            <h2 id="result-title">試煉止步</h2>
+            <p id="result-flavor" class="result-flavor"></p>
+            <div id="result-stats" class="result-stats"></div>
+            <div id="result-boons" class="result-boons"></div>
+            <div id="result-seed" class="result-seed"></div>
+            <div class="result-actions">
+              <button id="btn-result-primary" class="btn primary big" type="button">再次挑戰</button>
+              <button id="btn-result-title" class="btn ghost" type="button">返回標題</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 能力圖鑑 -->
+        <div id="screen-codex" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="codex-heading">
+          <div class="panel codex-panel">
+            <div class="modal-head">
+              <div>
+                <div class="kicker">BOON CODEX</div>
+                <h2 id="codex-heading">能力圖鑑</h2>
+                <p id="codex-intro">20 項祝福（一般 8、稀有 8、超強力 4）。每次營火隨機抽出 3 項（幸運星改為 4 項），同一局可疊加至上限；只有超強力能力帶有副作用。</p>
+              </div>
+              <button id="btn-codex-close" class="icon-btn modal-close" type="button" aria-label="關閉能力圖鑑">✕</button>
+            </div>
+            <div id="codex-grid" class="codex-grid"></div>
+            <div class="modal-foot">卡片數值為滿級效果　·　「超強力」能力才帶有副作用（其他能力皆為純正向）　·　抽選權重：一般 58%、稀有 30%、超強力 12%　·　Esc 關閉</div>
+          </div>
+        </div>
+
+        <!-- 玩法說明 -->
+        <div id="screen-help" class="overlay modal-overlay" role="dialog" aria-modal="true" aria-labelledby="help-heading">
+          <div class="panel help-panel">
+            <div class="modal-head">
+              <div>
+                <div class="kicker">HOW TO CLIMB</div>
+                <h2 id="help-heading">玩法說明</h2>
+                <p>像 Jump King 一樣蓄力跳，但這次你騎的是可以改裝、會摔破的寶特瓶火箭。</p>
+              </div>
+              <button id="btn-help-close" class="icon-btn modal-close" type="button" aria-label="關閉玩法說明">✕</button>
+            </div>
+            <div class="help-grid">
+              <section>
+                <h3>1. 蓄力、方向與起跳角度</h3>
+                <p>按住 <b>空白鍵、W、↑</b>（或「跳」）蓄力，<b>放開即起跳</b>。蓄力時按住 <b>A / D、← / →</b> 的<b>時間越久，起跳角度越平</b>：短按＝陡跳（高而近）；按住約 0.38 秒＝低平（低而遠）；畫面會出現「起跳角度」指示器。放開方向鍵角度會快速回復，換方向則重新計算。空中按反方向觸發較強的<b>逆向噴射</b>；騎瓶時 <b>S / ↓＋方向</b> 是更平的<b>低角度衝刺</b>，空中 <b>S / ↓</b> 是<b>俯衝</b>。徒步模式沒有 S 的兩種噴射。</p>
+              </section>
+              <section>
+                <h3>2. 摔落特效與瓶身耐久</h3>
+                <p>從越高處摔落，落地特效越誇張（塵土、衝擊波、星芒、震動、塵爆），從 340 px 起會損傷<b>瓶身耐久</b>。耐久歸零時<b>瓶身破裂</b>：人物掉出來變成第一版兜帽人物「徒步模式」，所有能力膠囊與<b>空瓶</b>會噴出，可以撿回來。撿回空瓶即可重組（約 45% 耐久），或到營火免費重組。</p>
+              </section>
+              <section>
+                <h3>3. 營火、能力與補給站</h3>
+                <p>每攀上 30 公尺有一處營火（共 <span data-camp-count>6</span> 處）。抵達時回復 1 點生命、修復瓶身（徒步時直接重組），並從 <span data-boon-count>20</span> 項能力中三選一（幸運星改四選一）。一般與稀有都是純正向，<b>只有超強力能力才有副作用</b>。選完能力後會打開<b>補給站</b>：用本局星塵購買修復、耐久、生命或純強化的升級，也可以直接離開。</p>
+              </section>
+              <section>
+                <h3>4. 荊棘、碎裂與移動平台</h3>
+                <p>紅黑<b>荊棘</b>同時傷害駕駛員 1 點生命與瓶身 18 點耐久，並把你彈開；生命歸零（且沒有不死鳥之心）即結束冒險。摔回山腳不扣血但會失去高度。<b>碎裂平台</b>踩久崩落、<b>移動平台</b>左右擺盪；越後面的幕，特殊平台與荊棘略多。</p>
+              </section>
+              <section>
+                <h3>5. 七幕與登頂</h3>
+                <p>穿過七幕——苔庭、暮色、星霜、熔岩、雷雲、極光、晨曦——攀上 <span data-max-meters>210</span> 公尺，踩上王座平台取得星冠即獲勝。每局由<b>種子</b>決定平台與選項，死亡只保留最佳紀錄。</p>
+              </section>
+              <section>
+                <h3>6. 瓶造工坊與操作</h3>
+                <p>頁面下方<b>瓶造工坊</b>會持續生產塑膠、氣體、零件與瓶胚（離線也累積）：可升級生產線、解鎖並換裝五個部位的寶特瓶配件、購買實驗室永久強化（皆為純強化；只有超強力能力才有副作用）。工坊改裝在<b>下一局</b>生效。<br><b>操作</b>：蓄力／起跳＝空白鍵、W、↑　方向（按住越久角度越平）＝A D、← →　低角度／俯衝＝S、↓　暫停＝Esc、P　靜音＝M　觸控＝左下 ◀ ▶、右下 ▼ 與「跳」</p>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 頁面下方：瓶造工坊（生產模擬＋寶特瓶改裝＋實驗室） -->
+    <section id="workshop" class="workshop" aria-label="瓶造工坊"></section>
+    <footer class="page-foot">躍冠：星塔試煉 v0.2　·　進度與工坊存於本機瀏覽器　·　<code>?seed=20260214</code> 可重現同一座塔</footer>
+  </div>
+
+  <!-- 直向觸控裝置提示 -->
+  <div id="rotate-hint" class="rotate-hint" aria-hidden="true">
+    <div class="rotate-card">
+      <div class="rotate-icon">⟳</div>
+      <strong>請將裝置旋轉為橫向</strong>
+      <span>《躍冠》以 16:10 橫向畫面設計，<br>轉成橫向後即可用左下方向鍵、右下「跳」與「▼」遊玩。</span>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/rng.js"></script>
+  <script src="js/bottle.js"></script>
+  <script src="js/boons.js"></script>
+  <script src="js/level.js"></script>
+  <script src="js/shop.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/workshop.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
